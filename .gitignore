@@ -1,0 +1,14 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+
+/.quarto/
+
+
+# -- Data --
+data/
+.zip
+.csv
+.DS_Store
+
