@@ -10,11 +10,11 @@ format:
 
 Hospital bed utilization is a key operational metric that reflects how effectively a hospital converts its capacity into patient care. High utilization can signal efficient use of resources, but it may also create strain on throughput, staffing, and patient flow. Conversely, low utilization may indicate underused resources or misaligned capacity. Understanding the factors that shape weekly bed utilization is therefore essential for identifying operational bottlenecks and improving hospital performance.
 
-This project analyzes a synthetic hospital operations dataset that simulates the activity of a mid-sized hospital across one year. The data include information on bed availability, patient requests, admissions, refusals, weekly staffing presence, and event indicators for four major clinical services: Emergency, General Medicine, ICU, and Surgery. Although the dataset does not include clinical acuity, transfer behaviors, or financial measures, it captures several core operational inputs that may influence how capacity is allocated and used over time.
+This project analyzes a synthetic hospital operations dataset that simulates the activity of a mid-sized hospital across one year. The data include information on bed availability, patient requests, admissions, refusals, and weekly staffing presence for four major clinical services: **Emergency, General Medicine, ICU, and Surgery**. Although the dataset does not include clinical acuity, transfer behaviors, or financial measures, it captures several core operational inputs that may influence how capacity is allocated and used over time.
 
 It is important to note that the four services operate under different patient flow dynamics. Emergency and General Medicine receive patients through direct admission requests, while ICU patients typically arrive after stabilization in the Emergency Department. Surgery admissions may include both scheduled elective procedures and urgent cases. These workflow differences shape how each service experiences demand and utilizes capacity.
 
-The primary research question guiding this analysis is: - What operational factors influence weekly bed utilization across hospital services?
+The primary research question guiding this analysis is: **What operational factors influence weekly bed utilization across hospital services?**
 
 Beyond addressing this question, the project also aims to translate analytical findings into **actionable operational insights**. By characterizing service-level patterns and examining temporal dynamics in capacity, demand, staffing, and unmet need, the analysis seeks to identify opportunities for improving resource alignment and operational decision-making.
 
@@ -30,11 +30,11 @@ Bed utilization was defined as the percentage of available beds that were filled
 
 To categorize performance levels, weekly utilization values were classified into three groups using percentile-based thresholds derived from the distribution of total hospital utilization:
 
--   Under-utilized: below the 25th percentile
+-   **Under-utilized**: below the 25th percentile
 
--   Acceptable: between the 25th and 75th percentiles
+-   **Acceptable**: between the 25th and 75th percentiles
 
--   High utilization: above the 75th percentile
+-   **High utilization**: above the 75th percentile
 
 This data-driven approach was chosen over industry-standard thresholds (e.g., 85% optimal utilization) to derive context-specific benchmarks that reflect the actual performance distribution observed in this dataset. The percentile-based method is particularly appropriate for exploratory analysis where baseline performance characteristics are not yet established.
 
@@ -204,10 +204,9 @@ Bed utilization is consistently high overall but conceals notable service-level 
 
 Taken together, the findings indicate that while operational metrics vary over time and across services, none of the individual distributions examined provide a clear explanation for the year-long patterns in bed utilization. The absence of a single dominant factor suggests that utilization may be shaped by the combined influence of multiple operational elements. To further investigate these possibilities, the next section examines pairwise relationships between variables to assess whether any measurable associations emerge.
 
-
 ## 2. Operational Relationships and Service-Level Utilization Patterns
 
-**Figure 1** summarizes the correlations among key operational variables. Bed utilization shows only weak to moderate correlations with other factors: patients refused (r = 0.35), patient requests (r = 0.40), available beds (r = 0.03), and staff present (r = 0.09). Using |r| < 0.3 as the threshold for weak correlations and 0.3 ≤ |r| < 0.6 for moderate correlations, these values suggest that no single operational variable strongly determines weekly utilization.
+**Figure 1** summarizes the correlations among key operational variables. Bed utilization shows only weak to moderate correlations with other factors: patients refused (r = 0.35), patient requests (r = 0.40), available beds (r = 0.03), and staff present (r = 0.09). Using \|r\| \< 0.3 as the threshold for weak correlations and 0.3 ≤ \|r\| \< 0.6 for moderate correlations, these values suggest that no single operational variable strongly determines weekly utilization.
 
 The strongest relationship in the matrix is between patient requests and patients refused (r = 0.97), indicating that higher demand almost invariably leads to more refusals with limited hospital resources. Available beds and staffing presence show minimal associations with demand or refusals, suggesting that operational pressures may not be driven solely by capacity or staffing levels alone. The weak correlations underscore that utilization is likely shaped by multiple interacting factors rather than any single dominant driver.
 
@@ -398,14 +397,14 @@ The synthetic nature of the dataset limits the ability to draw causal conclusion
 
 While causal conclusions cannot be drawn from this synthetic dataset, several actionable insights emerge from the observed patterns:
 
-1.  Address persistent capacity strain in Emergency
+1.  **Address persistent capacity strain in Emergency**
 
 Emergency consistently operates near full utilization, with high patient demand, limited bed availability, and elevated refusal rates. These patterns suggest structural capacity constraints that may benefit from overflow strategies, throughput improvements, or short-term flexible staffing.
 
-2.  Optimize underused capacity in Surgery
+2.  **Optimize underused capacity in Surgery**
 
 Surgery shows frequent under-utilization despite stable staffing levels, indicating potential opportunities to redistribute capacity. Beds or staff could be temporarily reassigned to higher-pressure services, or elective scheduling strategies could be adjusted to improve load balancing across the hospital.
 
-3.  Improve coordination across service-level workflows
+3.  **Improve coordination across service-level workflows**
 
 The divergence in trends across services—particularly the dependency between Emergency and ICU and the differing demand patterns across departments—suggests that workflow alignment may improve overall performance. Enhancing cross-service triage protocols, internal transfers, and timing of admissions could help reduce bottlenecks and smooth utilization.
