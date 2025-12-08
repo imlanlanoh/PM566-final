@@ -4,6 +4,9 @@ format:
   html:
     code-fold: true
 ---
+# About this Page
+
+This page documents the complete data processing workflow for this project, including data acquisition, cleaning, variable construction, and exploratory analysis. The following sections detail each step taken to prepare the data for the main analysis presented in the Report page.
 
 # Data Source
 
@@ -440,11 +443,11 @@ util_summary |>
   kable_styling(full_width = FALSE)
 ```
 
-## Calculating Avaiable Staff
+## Calculating Available Staff
 
 To quantify staffing capacity, I computed the number of available staff using the Staff Schedule dataset. Since the original data files contain inconsistencies and cannot be reliably joined with other staff tables, staffing must be derived solely from the schedule records. For each service, I first counted the number of unique staff members, which represents the total staffing capacity for that service. Then, for each week, I calculated the number of staff who were marked as present. This allows the creation of a weekly staffing availability metric, expressed both as the count of present staff and as the percentage of total staff available.
 
-A small number of weeks contain zero recorded staff presence for certain services. Because these cases still show high bed utilization—which is operationally impossible with zero staff—they likely reflect missing or incomplete scheduling data rather than true staffing shortages. To prevent these erroneous values from distorting downstream analyses, I recoded zero staff presence to `NA`, treating them as missing rather than valid observations.
+A small number of weeks contain zero recorded staff presence for certain services. Because these weeks still show high bed utilization—which would be operationally impossible with zero staff present—these zero values likely reflect missing or incomplete scheduling data rather than true staffing shortages.
 
 The resulting weekly staffing measures are then merged back into the main service-level dataset, enabling staffing to be used as a predictor when analyzing factors associated with weekly bed utilization.
 
@@ -472,9 +475,9 @@ service <- service |>
 
 ## Distribution of Outcome Variable: Bed Utilization
 
-**Figure 1** illustrates the weekly and monthly trends in overall hospital bed utilization. Weekly utilization fluctuates throughout the year without a clear seasonal pattern, although there is a noticeable dip during certain weeks. When aggregated to the monthly level, a clearer trend emerges: utilization declines from May through September before rising again toward the end of the year.
+**Supplement Figure 3** illustrates the weekly and monthly trends in overall hospital bed utilization. Weekly utilization fluctuates throughout the year without a clear seasonal pattern, although there is a noticeable dip during certain weeks. When aggregated to the monthly level, a clearer trend emerges: utilization declines from May through September before rising again toward the end of the year.
 
-**Figure 2** provides the same trend analysis at the service level. The decline observed in the total hospital utilization is largely driven by ICU and Surgery, which exhibit substantial drops in utilization between late spring and early fall. In contrast, Emergency and General Medicine remain relatively stable across months.
+**Supplement Figure 4** provides the same trend analysis at the service level. The decline observed in the total hospital utilization is largely driven by ICU and Surgery, which exhibit substantial drops in utilization between late spring and early fall. In contrast, Emergency and General Medicine remain relatively stable across months.
 
 Together, these figures suggest that relying solely on overall utilization may mask important service-specific dynamics. The substantial variability in ICU and Surgery indicates that service-level analysis is necessary for understanding operational bottlenecks and identifying factors influencing utilization more precisely.
 
@@ -545,7 +548,7 @@ service |>
 
 (p1 / p2 ) +
   plot_annotation(
-    title = "Figure 1. Trends in Hospital Bed Utilization Across the Year",
+    title = "Supplement Figure 3. Trends in Hospital Bed Utilization Across the Year",
     subtitle = paste("Average Utilization =", round(total_avg_util, 1), "%"),
     theme = theme(plot.title = element_text(face = "bold", size = 14))
   )
@@ -588,7 +591,7 @@ p2 <- service |>
 
 (p1 / p2) +
   plot_annotation(
-    title = "Figure 2. Weekly and Monthly Trends in Service-Level Bed Utilization",
+    title = "Supplement Figure 4. Weekly and Monthly Trends in Service-Level Bed Utilization",
     theme = theme(
       plot.title = element_text(face = "bold", size = 14)
     )
@@ -597,9 +600,9 @@ p2 <- service |>
 
 ## Distribution of Supply: Available Beds
 
-**Figure 3** illustrates the weekly and monthly trends in the hospital’s available bed capacity. Weekly capacity fluctuates considerably throughout the year, with a large decline from **March through August** before gradually increasing again toward the end of the year. When aggregated monthly, this mid-year reduction becomes more apparent, suggesting the influence of operational or seasonal factors such as staffing availability, scheduled unit closures, or seasonal patterns in patient flow.
+**Supplement Figure 5** illustrates the weekly and monthly trends in the hospital’s available bed capacity. Weekly capacity fluctuates considerably throughout the year, with a large decline from **March through August** before gradually increasing again toward the end of the year. When aggregated monthly, this mid-year reduction becomes more apparent, suggesting the influence of operational or seasonal factors such as staffing availability, scheduled unit closures, or seasonal patterns in patient flow.
 
-**Figure 4** extends this analysis to the service level. The overall decline in available beds is most strongly driven by General Medicine and Surgery, both of which show substantial mid-year reductions and high week-to-week variability. In contrast, the ICU maintains a relatively stable and narrow range of bed availability throughout the year, reflecting tighter operational control and more rigid capacity limits.
+**Supplement Figure 6** extends this analysis to the service level. The overall decline in available beds is most strongly driven by General Medicine and Surgery, both of which show substantial mid-year reductions and high week-to-week variability. In contrast, the ICU maintains a relatively stable and narrow range of bed availability throughout the year, reflecting tighter operational control and more rigid capacity limits.
 
 Taken together, these figures highlight that fluctuations in total available beds are not evenly distributed across services. The high variability in General Medicine and Surgery suggests that these departments may face more dynamic operational pressures, whereas ICU maintains consistent capacity. This reinforces the importance of considering service-specific capacity patterns when interpreting downstream outcomes such as admissions, refusals, and utilization.
 
@@ -670,7 +673,7 @@ service |>
 
 (p1 / p2 ) +
   plot_annotation(
-    title = "Figure 3. Trends in Avaiable Bed Across the Year",
+    title = "Supplement Figure 5. Trends in Available Bed Across the Year",
     subtitle = paste("Average Beds =", round(total_avg_beds, 1)),
     theme = theme(plot.title = element_text(face = "bold", size = 14))
   )
@@ -730,7 +733,7 @@ p3 <- service |>
 ((p1 / p2) | p3) +
   plot_layout(guides = "collect") +
   plot_annotation(
-    title = "Figure 4. Weekly and Monthly Trends in Service-Level Avaiable Beds",
+    title = "Supplement Figure 6. Weekly and Monthly Trends in Service-Level Available Beds",
     theme = theme(
       plot.title = element_text(face = "bold", size = 14),
       legend.position = "bottom"
@@ -740,9 +743,9 @@ p3 <- service |>
 
 ## Distribution of Demand: Patient Requests
 
-**Figure 5** presents the weekly and monthly trends in patient requests, representing the demand for hospital services. Similar to available beds, total requests are not evenly distributed throughout the year: demand is highest in the first quarter, followed by a noticeable decline from April through August, with levels rising again toward the end of the year. When viewed monthly, this pattern becomes more pronounced, suggesting seasonal shifts in care-seeking behavior or elective-care scheduling.
+**Supplement Figure 7** presents the weekly and monthly trends in patient requests, representing the demand for hospital services. Similar to available beds, total requests are not evenly distributed throughout the year: demand is highest in the first quarter, followed by a noticeable decline from April through August, with levels rising again toward the end of the year. When viewed monthly, this pattern becomes more pronounced, suggesting seasonal shifts in care-seeking behavior or elective-care scheduling.
 
-**Figure 6** breaks these trends down by service. The pronounced fluctuations in total requests are largely driven by **Emergency and General Medicine**, which experience both higher volume and greater early-year peaks. In contrast, **ICU and Surgery** show relatively low and stable request levels throughout the year. The boxplots further highlight the large spread in Emergency requests, while ICU requests remain tightly clustered.
+**Supplement Figure 8** breaks these trends down by service. The pronounced fluctuations in total requests are largely driven by **Emergency and General Medicine**, which experience both higher volume and greater early-year peaks. In contrast, **ICU and Surgery** show relatively low and stable request levels throughout the year. The boxplots further highlight the large spread in Emergency requests, while ICU requests remain tightly clustered.
 
 Together, these figures indicate that changes in total demand arise unevenly across services. Emergency and General Medicine contribute most to the early-year surge and mid-year decline, while ICU and Surgery operate under steadier demand conditions. Understanding these service-specific demand patterns is essential for interpreting downstream metrics such as refusals, throughput, and ultimately bed utilization.
 
@@ -813,7 +816,7 @@ service |>
 
 (p1 / p2 ) +
   plot_annotation(
-    title = "Figure 5. Trends in Patient Requests Across the Year",
+    title = "Supplement Figure 7. Trends in Patient Requests Across the Year",
     subtitle = paste("Average Request =", round(total_avg_request, 1)),
     theme = theme(plot.title = element_text(face = "bold", size = 14))
   )
@@ -873,7 +876,7 @@ p3 <- service |>
 ((p1 / p2) | p3) +
   plot_layout(guides = "collect") +
   plot_annotation(
-    title = "Figure 6. Weekly and Monthly Trends in Service-Level Patient Requests",
+    title = "Supplement Figure 8. Weekly and Monthly Trends in Service-Level Patient Requests",
     theme = theme(
       plot.title = element_text(face = "bold", size = 14),
       legend.position = "bottom"
@@ -883,9 +886,9 @@ p3 <- service |>
 
 ## Distribution of Staffing: Present Staff
 
-**Figure 7** presents the weekly and monthly trends in staffing availability, measured as the percentage of scheduled staff who were present. While overall staffing remains relatively stable across the year, there are clear seasonal patterns: staffing presence is lowest from February through April, followed by a sustained increase from May through July. When aggregated at the monthly level, these mid-year improvements become more evident, suggesting potential influences such as scheduling cycles, leave patterns, or seasonal workforce availability.
+**Supplement Figure 9** presents the weekly and monthly trends in staffing availability, measured as the percentage of scheduled staff who were present. While overall staffing presence remains relatively stable across the year, clear seasonal patterns emerge: staffing presence is lowest from February through April, followed by a sustained increase from May through July. When aggregated at the monthly level, these mid-year improvements become more evident, suggesting potential influences such as scheduling cycles, leave patterns, or seasonal workforce availability.
 
-**Figure 8** breaks these trends down by service. At the weekly level, staffing availability does not exhibit a clear seasonal pattern, but Emergency stands out with noticeably lower staffing presence during August and September. The boxplots further reinforce this observation: Emergency shows more extreme low outliers, indicating occasional weeks of unusually reduced staffing. In contrast, the other three departments—General Medicine, ICU, and Surgery—display wider overall distributions, suggesting greater week-to-week variability even though their median staffing levels remain relatively high.
+**Supplement Figure 10** breaks these trends down by service. At the weekly service level, staffing availability does not exhibit strong seasonal patterns across most departments, but Emergency stands out with noticeably lower staffing presence during August and September. The boxplots further reinforce this observation: Emergency shows more extreme low outliers, indicating occasional weeks of unusually reduced staffing. In contrast, the other three departments—General Medicine, ICU, and Surgery—display wider overall distributions, suggesting greater week-to-week variability even though their median staffing levels remain relatively high.
 
 ```{r}
 service_staffing_week <- service |>
@@ -984,7 +987,7 @@ p2 <- service_staffing_month |>
 
 (p1 / p2) +
   plot_annotation(
-    title    = "Figure 7. Trends in Staffing Availability Across the Year",
+    title    = "Supplement Figure 9. Trends in Staffing Availability Across the Year",
     subtitle = paste("Average Weekly Staffing Present =", round(avg_staffing, 1), "%"),
     theme    = theme(plot.title = element_text(face = "bold", size = 14))
   )
@@ -1052,7 +1055,7 @@ p3 <- service |>
 ((p1 / p2) | p3) +
   plot_layout(guides = "collect") +
   plot_annotation(
-    title = "Figure 8. Weekly and Monthly Trends of Staffing Availability",
+    title = "Supplement Figure 10. Weekly and Monthly Trends of Staffing Availability",
     theme = theme(
       plot.title      = element_text(face = "bold", size = 14),
       legend.position = "bottom"
@@ -1062,9 +1065,9 @@ p3 <- service |>
 
 ## Distribution of Unmet Needs: Patients Refused
 
-**Figure 9** presents the weekly and monthly trends in patients refused, representing unmet demand when the hospital is unable to accommodate incoming requests. The pattern shows a sharp decline in refusals from January through May, after which refusals remain relatively low through November before slightly increasing again in December. Lower refusal counts during mid-year suggest that capacity was generally sufficient to meet demand, whereas higher refusal levels early in the year indicate periods of mismatch between available resources and patient needs.
+**Supplement Figure 11** presents the weekly and monthly trends in patients refused, representing unmet demand when the hospital is unable to accommodate incoming requests. The pattern shows a sharp decline in refusals from January through May, after which refusals remain relatively low through November before slightly increasing again in December. Lower refusal counts during mid-year suggest that capacity was generally sufficient to meet demand, whereas higher refusal levels early in the year indicate periods of mismatch between available resources and patient needs.
 
-**Figure 10** provides the same analysis at the service level. The early-year surge in total refusals is almost entirely driven by the Emergency Department, which consistently experiences the highest number of refusals across services. This aligns with Emergency’s role as the primary entry point for acute, unpredictable demand. General Medicine contributes a moderate amount, while ICU and Surgery refusals remain very low, reflecting their more controlled admission pathways and capacity management practices. The boxplots further emphasize these differences—Emergency exhibits a wide distribution with multiple high outliers, whereas ICU shows near-zero refusals for most weeks.
+**Supplement Figure 12** provides the same analysis at the service level. The early-year surge in total refusals is almost entirely driven by the Emergency Department, which consistently experiences the highest number of refusals across services. This aligns with Emergency’s role as the primary entry point for acute, unpredictable demand. General Medicine contributes a moderate amount, while ICU and Surgery refusals remain very low, reflecting their more controlled admission pathways and capacity management practices. The boxplots further emphasize these differences—Emergency exhibits a wide distribution with multiple high outliers, whereas ICU shows near-zero refusals for most weeks.
 
 Together, these figures highlight that unmet need is not evenly distributed across hospital services. The Emergency Department is the primary source of refusal-related pressure, while ICU and Surgery rarely refuse patients, likely due to strict admission criteria and downstream triage from Emergency rather than direct walk-in demand. Understanding this uneven distribution is important when interpreting how refusal patterns relate to utilization, bottlenecks, and staffing later in the analysis.
 
@@ -1135,7 +1138,7 @@ service |>
 
 (p1 / p2 ) +
   plot_annotation(
-    title = "Figure 9. Trends in Patient Refused Across the Year",
+    title = "Supplement Figure 11. Trends in Patient Refused Across the Year",
     subtitle = paste("Average Refused =", round(total_avg_refused, 1)),
     theme = theme(plot.title = element_text(face = "bold", size = 14))
   )
@@ -1195,7 +1198,7 @@ p3 <- service |>
 ((p1 / p2) | p3) +
   plot_layout(guides = "collect") +
   plot_annotation(
-    title = "Figure 10. Weekly and Monthly Trends in Service-Level Patient Refused",
+    title = "Supplement Figure 12. Weekly and Monthly Trends in Service-Level Patient Refused",
     theme = theme(
       plot.title = element_text(face = "bold", size = 14),
       legend.position = "bottom"

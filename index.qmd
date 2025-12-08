@@ -12,6 +12,8 @@ Hospital bed utilization is a key operational metric that reflects how effective
 
 This project analyzes a synthetic hospital operations dataset that simulates the activity of a mid-sized hospital across one year. The data include information on bed availability, patient requests, admissions, refusals, weekly staffing presence, and event indicators for four major clinical services: Emergency, General Medicine, ICU, and Surgery. Although the dataset does not include clinical acuity, transfer behaviors, or financial measures, it captures several core operational inputs that may influence how capacity is allocated and used over time.
 
+It is important to note that the four services operate under different patient flow dynamics. Emergency and General Medicine receive patients through direct admission requests, while ICU patients typically arrive after stabilization in the Emergency Department. Surgery admissions may include both scheduled elective procedures and urgent cases. These workflow differences shape how each service experiences demand and utilizes capacity.
+
 The primary research question guiding this analysis is: - What operational factors influence weekly bed utilization across hospital services?
 
 Beyond addressing this question, the project also aims to translate analytical findings into **actionable operational insights**. By characterizing service-level patterns and examining temporal dynamics in capacity, demand, staffing, and unmet need, the analysis seeks to identify opportunities for improving resource alignment and operational decision-making.
@@ -34,7 +36,7 @@ To categorize performance levels, weekly utilization values were classified into
 
 -   High utilization: above the 75th percentile
 
-This data-driven approach provides context-specific benchmarks for interpreting performance trends.
+This data-driven approach was chosen over industry-standard thresholds (e.g., 85% optimal utilization) to derive context-specific benchmarks that reflect the actual performance distribution observed in this dataset. The percentile-based method is particularly appropriate for exploratory analysis where baseline performance characteristics are not yet established.
 
 ## 3. Exploratory Data Analysis
 
@@ -165,6 +167,7 @@ service <- service |>
 # Results
 
 ## 1. Summary of Exploratory Analysis
+**Table 1** summarizes key operational metrics across the four hospital services. Emergency shows the highest utilization (100%) despite having the smallest bed capacity (avg. 22.8 beds) and faces the highest patient demand (avg. 119.1 requests per week), resulting in the most refusals (avg. 96.3 per week). ICU has the lowest mean utilization (84.4%) with limited bed availability (avg. 14.8 beds) but substantially lower demand (avg. 15.2 requests per week). General Medicine maintains near-full utilization (97.3%) with the largest capacity (avg. 46.2 beds), while Surgery shows intermediate utilization (88.2%) with considerable capacity (avg. 37.5 beds) relative to its request volume (avg. 43.1 per week).
 
 The detailed exploratory plots and figures are provided in the Data Processing tab. Across all operational metrics—bed utilization, available capacity, patient demand, staffing presence, and patient refusals—the analysis reveals clear temporal patterns and substantial differences across services.
 
@@ -172,11 +175,41 @@ Bed utilization is consistently high overall but conceals notable service-level 
 
 Taken together, the findings indicate that while operational metrics vary over time and across services, none of the individual distributions examined provide a clear explanation for the year-long patterns in bed utilization. The absence of a single dominant factor suggests that utilization may be shaped by the combined influence of multiple operational elements. To further investigate these possibilities, the next section examines pairwise relationships between variables to assess whether any measurable associations emerge.
 
+```{r}
+summary_table <- service |>
+  group_by(service_labelled) |>
+  summarise(
+    `Mean Utilization (%)`   = round(mean(utilization, na.rm = TRUE), 1),
+    `Median Utilization (%)` = round(median(utilization, na.rm = TRUE), 1),
+    `IQR Utilization`        = round(IQR(utilization, na.rm = TRUE), 1),
+
+    `Mean Beds`     = round(mean(available_beds, na.rm = TRUE), 1),
+    `Median Beds`   = round(median(available_beds, na.rm = TRUE), 1),
+
+    `Mean Requests` = round(mean(patients_request, na.rm = TRUE), 1),
+    `IQR Requests`  = round(IQR(patients_request, na.rm = TRUE), 1),
+
+    `Mean Refused`  = round(mean(patients_refused, na.rm = TRUE), 1),
+    `IQR Refused`   = round(IQR(patients_refused, na.rm = TRUE), 1),
+
+    `Mean Staff Present (%)`   = round(mean(pct_present, na.rm = TRUE), 1),
+    `IQR Staff Present (%)`    = round(IQR(pct_present, na.rm = TRUE), 1)
+  ) |>
+  rename(service = service_labelled)
+
+kable(summary_table, 
+      caption = "Table 1. Summary Statistics by Hospital Service",
+      align = 'lrrrrr') %>%
+  kable_styling(bootstrap_options = c("striped", "hover"))
+```
+
 ## 2. Operational Relationships and Service-Level Utilization Patterns
 
-**Figure 1** summarizes the correlations among key operational variables. Bed utilization shows only weak to moderate correlations with the other factors, suggesting that no single variable strongly determines weekly utilization. The strongest relationship in the matrix is between patient requests and patients refused (r = 0.97), indicating that higher demand is almost always associated with more refusals with limited hospital resources. Available beds and staffing presence show minimal associations with demand or refusals, suggesting that operational pressures may not be driven solely by capacity or staffing levels.
+**Figure 1** summarizes the correlations among key operational variables. Bed utilization shows only weak to moderate correlations with other factors: patients refused (r = 0.35), patient requests (r = 0.40), available beds (r = 0.03), and staff present (r = 0.09). Using |r| < 0.3 as the threshold for weak correlations and 0.3 ≤ |r| < 0.6 for moderate correlations, these values suggest that no single operational variable strongly determines weekly utilization.
 
-When paired with the 3D scatterplot results (**Figure 2**) and the service-level utilization distribution (**Figure 3**), several service-specific patterns become clearer. Each service forms distinct clusters, indicating that utilization is shaped by different operational constraints and demand structures.
+The strongest relationship in the matrix is between patient requests and patients refused (r = 0.97), indicating that higher demand almost invariably leads to more refusals with limited hospital resources. Available beds and staffing presence show minimal associations with demand or refusals, suggesting that operational pressures may not be driven solely by capacity or staffing levels alone. The weak correlations underscore that utilization is likely shaped by multiple interacting factors rather than any single dominant driver.
+
+Based on these correlation patterns and the distinct service clustering observed in Figure 2, the following subsections examine each service individually. The 3D scatterplot reveals that services occupy different regions of the operational space defined by capacity, demand, and refusals. Figure 3 further illustrates that utilization performance varies substantially across services, with each demonstrating a unique distribution of under-utilized, acceptable, and high utilization weeks. Together, these visualizations suggest that service-level factors, rather than hospital-wide trends, drive utilization patterns.
 
 ```{r}
 num_vars <- service |>
