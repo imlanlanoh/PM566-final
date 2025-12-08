@@ -20,7 +20,7 @@ Beyond addressing this question, the project also aims to translate analytical f
 
 # Methods
 
-The dataset used in this project was obtained from Kaggle. All detailed data preparation and variable construction were completed separately and documented in the *Data Processing* page. The analytical workflow for this project consists of four major components described below.
+The dataset used in this project was obtained from Kaggle. All detailed data preparation and variable construction were completed separately and documented in the [Data Processing](data.html) page. The analytical workflow for this project consists of four major components described below.
 
 ## 1. Outcome Definition
 
@@ -198,7 +198,7 @@ kable(summary_table,
 
 ## 1. Summary of Exploratory Analysis
 
-The detailed exploratory plots and figures are provided in the Data Processing tab. Across all operational metrics—bed utilization, available capacity, patient demand, staffing presence, and patient refusals—the analysis reveals clear temporal patterns and substantial differences across services.
+The detailed exploratory plots and figures are provided in the [Data Processing](data.html) tab. Across all operational metrics—bed utilization, available capacity, patient demand, staffing presence, and patient refusals—the analysis reveals clear temporal patterns and substantial differences across services.
 
 Bed utilization is consistently high overall but conceals notable service-level variability, particularly within ICU and Surgery, both of which exhibit utilization declines during mid-year months. Parallel reductions in available beds and patient requests during this period suggest that seasonal or operational factors may concurrently influence both supply and demand. Staffing availability also fluctuates seasonally, with lower presence early in the year and improved staffing from May through July, while Emergency experiences several weeks of particularly low staffing. Unmet need, reflected by patient refusals, is heavily concentrated in Emergency and peaks early in the year before declining, indicating periods when demand outpaces available resources.
 
