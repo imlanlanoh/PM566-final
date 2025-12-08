@@ -166,14 +166,7 @@ service <- service |>
 
 # Results
 
-## 1. Summary of Exploratory Analysis
 **Table 1** summarizes key operational metrics across the four hospital services. Emergency shows the highest utilization (100%) despite having the smallest bed capacity (avg. 22.8 beds) and faces the highest patient demand (avg. 119.1 requests per week), resulting in the most refusals (avg. 96.3 per week). ICU has the lowest mean utilization (84.4%) with limited bed availability (avg. 14.8 beds) but substantially lower demand (avg. 15.2 requests per week). General Medicine maintains near-full utilization (97.3%) with the largest capacity (avg. 46.2 beds), while Surgery shows intermediate utilization (88.2%) with considerable capacity (avg. 37.5 beds) relative to its request volume (avg. 43.1 per week).
-
-The detailed exploratory plots and figures are provided in the Data Processing tab. Across all operational metrics—bed utilization, available capacity, patient demand, staffing presence, and patient refusals—the analysis reveals clear temporal patterns and substantial differences across services.
-
-Bed utilization is consistently high overall but conceals notable service-level variability, particularly within ICU and Surgery, both of which exhibit utilization declines during mid-year months. Parallel reductions in available beds and patient requests during this period suggest that seasonal or operational factors may concurrently influence both supply and demand. Staffing availability also fluctuates seasonally, with lower presence early in the year and improved staffing from May through July, while Emergency experiences several weeks of particularly low staffing. Unmet need, reflected by patient refusals, is heavily concentrated in Emergency and peaks early in the year before declining, indicating periods when demand outpaces available resources.
-
-Taken together, the findings indicate that while operational metrics vary over time and across services, none of the individual distributions examined provide a clear explanation for the year-long patterns in bed utilization. The absence of a single dominant factor suggests that utilization may be shaped by the combined influence of multiple operational elements. To further investigate these possibilities, the next section examines pairwise relationships between variables to assess whether any measurable associations emerge.
 
 ```{r}
 summary_table <- service |>
@@ -202,6 +195,15 @@ kable(summary_table,
       align = 'lrrrrr') %>%
   kable_styling(bootstrap_options = c("striped", "hover"))
 ```
+
+## 1. Summary of Exploratory Analysis
+
+The detailed exploratory plots and figures are provided in the Data Processing tab. Across all operational metrics—bed utilization, available capacity, patient demand, staffing presence, and patient refusals—the analysis reveals clear temporal patterns and substantial differences across services.
+
+Bed utilization is consistently high overall but conceals notable service-level variability, particularly within ICU and Surgery, both of which exhibit utilization declines during mid-year months. Parallel reductions in available beds and patient requests during this period suggest that seasonal or operational factors may concurrently influence both supply and demand. Staffing availability also fluctuates seasonally, with lower presence early in the year and improved staffing from May through July, while Emergency experiences several weeks of particularly low staffing. Unmet need, reflected by patient refusals, is heavily concentrated in Emergency and peaks early in the year before declining, indicating periods when demand outpaces available resources.
+
+Taken together, the findings indicate that while operational metrics vary over time and across services, none of the individual distributions examined provide a clear explanation for the year-long patterns in bed utilization. The absence of a single dominant factor suggests that utilization may be shaped by the combined influence of multiple operational elements. To further investigate these possibilities, the next section examines pairwise relationships between variables to assess whether any measurable associations emerge.
+
 
 ## 2. Operational Relationships and Service-Level Utilization Patterns
 
