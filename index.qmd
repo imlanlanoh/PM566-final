@@ -1,11 +1,376 @@
 ---
-title: "PROJECT NAME"
+title: "Why Hospitals Run Full: Understanding the Operational Forces Behind Bed Utilization Variability"
+author: "Chih-Chan Jessica Lan"
+format: 
+  html:
+    code-fold: true
 ---
 
-This is a Quarto website.
+# Introduction
 
-To learn more about Quarto websites visit <https://quarto.org/docs/websites>.
+Hospital bed utilization is a key operational metric that reflects how effectively a hospital converts its capacity into patient care. High utilization can signal efficient use of resources, but it may also create strain on throughput, staffing, and patient flow. Conversely, low utilization may indicate underused resources or misaligned capacity. Understanding the factors that shape weekly bed utilization is therefore essential for identifying operational bottlenecks and improving hospital performance.
+
+This project analyzes a synthetic hospital operations dataset that simulates the activity of a mid-sized hospital across one year. The data include information on bed availability, patient requests, admissions, refusals, weekly staffing presence, and event indicators for four major clinical services: Emergency, General Medicine, ICU, and Surgery. Although the dataset does not include clinical acuity, transfer behaviors, or financial measures, it captures several core operational inputs that may influence how capacity is allocated and used over time.
+
+The primary research question guiding this analysis is: - What operational factors influence weekly bed utilization across hospital services?
+
+Beyond addressing this question, the project also aims to translate analytical findings into **actionable operational insights**. By characterizing service-level patterns and examining temporal dynamics in capacity, demand, staffing, and unmet need, the analysis seeks to identify opportunities for improving resource alignment and operational decision-making.
+
+# Methods
+
+The dataset used in this project was obtained from Kaggle. All detailed data preparation and variable construction were completed separately and documented in the *Data Processing* page. The analytical workflow for this project consists of four major components described below.
+
+## 1. Outcome Definition
+
+Bed utilization was defined as the percentage of available beds that were filled each week. This metric standardizes occupancy across services of different sizes and serves as the primary outcome for evaluating operational performance.
+
+## 2. Benchmarking Utilization
+
+To categorize performance levels, weekly utilization values were classified into three groups using percentile-based thresholds derived from the distribution of total hospital utilization:
+
+-   Under-utilized: below the 25th percentile
+
+-   Acceptable: between the 25th and 75th percentiles
+
+-   High utilization: above the 75th percentile
+
+This data-driven approach provides context-specific benchmarks for interpreting performance trends.
+
+## 3. Exploratory Data Analysis
+
+Exploratory data analysis (EDA) was conducted to understand temporal and service-level patterns across several core operational domains:
+
+-   **Capacity**: available bed counts
+
+-   **Demand**: patient requests for admission
+
+-   **Unmet need**: patients refused
+
+-   **Staffing**: percentage of scheduled staff present
+
+-   **Service-level variation**: Emergency, General Medicine, ICU, Surgery
+
+Both weekly and monthly summaries were used to identify temporal fluctuations and service-level differences.
+
+## 4. Exploration of Operational Relationships
+
+To explore potential factors contributing to utilization variability, several descriptive analytical tools were used:
+
+-   **Correlation matrix** to quantify associations among operational variables
+
+-   **3D scatterplots** to visualize multi-variable relationships across services
+
+-   **Stacked bar charts** to compare utilization category distributions by service
+
+These analyses were used to assess whether any operational inputs showed meaningful associations with weekly utilization.
+
+```{r, message=FALSE, results='hide'}
+library(dplyr)
+library(ggplot2)
+library(tidyverse)
+library(patchwork)
+library(knitr)
+library(kableExtra)
+library(tibble)
+library(scales)
+library(ggcorrplot)
+library(plotly)
+```
+
+```{r, message=FALSE, results='hide'}
+staff <- read.csv("data/staff.csv")
+patients <- read.csv("data/patients.csv") 
+service <- read.csv("data/services_weekly.csv")
+schedule <- read.csv("data/staff_schedule.csv")
+```
 
 ```{r}
-1 + 1
+service_label <- c(
+      "emergency"        = "Emergency",
+      "general_medicine" = "General Medicine",
+      "ICU"              = "ICU",
+      "surgery"          = "Surgery"
+    )
+
+service <- service |>
+  mutate(
+    service_labelled = service_label[service]
+  ) |>
+  group_by(week) |>
+  mutate(
+    total_beds    = sum(available_beds,    na.rm = TRUE),
+    total_request = sum(patients_request,  na.rm = TRUE),
+    total_admitted = sum(patients_admitted, na.rm = TRUE),
+    utilization = round((patients_admitted/available_beds) *100, 2),
+    total_utilization = round((total_admitted/total_beds) * 100, 2)
+  ) |>
+  ungroup()
+
+total_avg_util <- service |>
+  distinct(week, total_utilization) |>
+  pull(total_utilization) |>
+  mean()
+
+total_avg_beds <- service |>
+  distinct(week, total_beds) |>
+  pull(total_beds) |>
+  mean()
+
+total_avg_request <- service |>
+  distinct(week, total_request) |>
+  pull(total_request) |>
+  mean()
+
+util_cut <- service |>
+  distinct(week, total_utilization) |>
+  summarise(
+    q25 = quantile(total_utilization, 0.25, na.rm = TRUE),
+    q50 = quantile(total_utilization, 0.50, na.rm = TRUE),
+    q75 = quantile(total_utilization, 0.75, na.rm = TRUE)
+  )
+
+service <- service |>
+  mutate(
+    util_bin = case_when(
+      utilization < util_cut$q25 ~ "Under-utilized",
+      utilization < util_cut$q75 ~ "Acceptable",
+      TRUE                       ~ "High utilization"
+    ),
+    util_size = case_when(
+      utilization < util_cut$q25 ~ 5,
+      utilization < util_cut$q75 ~ 15,
+      TRUE             ~ 35
+    )
+  )
+
+present_staff <- schedule |>
+  group_by(service) |>
+  mutate(total_staff = n_distinct(staff_name)) |>
+  ungroup() |>
+  group_by(service, week) |>
+  summarise(
+    n_present = sum(present, na.rm = TRUE),
+    total_staff = first(total_staff),
+    .groups = "drop"
+  ) |>
+  mutate(
+    n_present = na_if(n_present, 0),
+    pct_present = round((n_present / total_staff) * 100, 2)
+  )
+
+service <- service |>
+  left_join(present_staff, by = (c("week", "service")))
 ```
+
+# Results
+
+## 1. Summary of Exploratory Analysis
+
+The detailed exploratory plots and figures are provided in the Data Processing tab. Across all operational metrics—bed utilization, available capacity, patient demand, staffing presence, and patient refusals—the analysis reveals clear temporal patterns and substantial differences across services.
+
+Bed utilization is consistently high overall but conceals notable service-level variability, particularly within ICU and Surgery, both of which exhibit utilization declines during mid-year months. Parallel reductions in available beds and patient requests during this period suggest that seasonal or operational factors may concurrently influence both supply and demand. Staffing availability also fluctuates seasonally, with lower presence early in the year and improved staffing from May through July, while Emergency experiences several weeks of particularly low staffing. Unmet need, reflected by patient refusals, is heavily concentrated in Emergency and peaks early in the year before declining, indicating periods when demand outpaces available resources.
+
+Taken together, the findings indicate that while operational metrics vary over time and across services, none of the individual distributions examined provide a clear explanation for the year-long patterns in bed utilization. The absence of a single dominant factor suggests that utilization may be shaped by the combined influence of multiple operational elements. To further investigate these possibilities, the next section examines pairwise relationships between variables to assess whether any measurable associations emerge.
+
+## 2. Operational Relationships and Service-Level Utilization Patterns
+
+**Figure 1** summarizes the correlations among key operational variables. Bed utilization shows only weak to moderate correlations with the other factors, suggesting that no single variable strongly determines weekly utilization. The strongest relationship in the matrix is between patient requests and patients refused (r = 0.97), indicating that higher demand is almost always associated with more refusals with limited hospital resources. Available beds and staffing presence show minimal associations with demand or refusals, suggesting that operational pressures may not be driven solely by capacity or staffing levels.
+
+When paired with the 3D scatterplot results (**Figure 2**) and the service-level utilization distribution (**Figure 3**), several service-specific patterns become clearer. Each service forms distinct clusters, indicating that utilization is shaped by different operational constraints and demand structures.
+
+```{r}
+num_vars <- service |>
+  select(
+    utilization, 
+    patients_refused,
+    patients_request,
+    available_beds,
+    pct_present
+  )
+
+cor_matrix <- cor(num_vars, use = "pairwise.complete.obs")
+
+var_labels <- tibble::tribble(
+  ~Variable,           ~Label,
+  "patients_refused",  "Patients Refused",
+  "patients_request",  "Patient Requests",
+  "available_beds",    "Available Beds",
+  "utilization",       "Bed Utilization (%)",
+  "pct_present",       "Staff Present (%)"
+)
+
+name_map <- setNames(var_labels$Label, var_labels$Variable)
+
+rownames(cor_matrix) <- name_map[rownames(cor_matrix)]
+colnames(cor_matrix) <- name_map[colnames(cor_matrix)]
+
+ggcorrplot(
+  cor_matrix,
+  method = "square",
+  type   = "lower",
+  lab    = TRUE,
+  lab_size = 4.0,
+  colors = c("#6D9EC1", "white", "#E46726"),
+  title  = "Figure 1. Correlation Matrix of Key Operational Variables",
+  ggtheme = theme_minimal()
+) +
+  theme(
+    axis.text.x  = element_text(angle = 45, hjust = 1, size = 11),
+    axis.text.y  = element_text(size = 11),
+
+    plot.title   = element_text(face = "bold", size = 14, hjust = 0),
+
+    legend.title = element_text(size = 12),
+    legend.text  = element_text(size = 10)
+  )
+```
+
+```{r, warning=FALSE}
+plot_ly(
+  data = service,
+  x = ~patients_refused,
+  y = ~patients_request,
+  z = ~available_beds,
+  type = "scatter3d",
+  mode = "markers",
+  color = ~service_labelled,
+  colors = "Set2",
+  symbol = ~service_labelled,
+  symbols = c("circle", "square", "diamond", "triangle-up"),
+  
+  size = ~util_size,
+  sizes = c(8, 15),
+  
+  marker = list(
+    sizemode = 'diameter',
+    opacity = 0.65,
+    line = list(width = 0)
+  ),
+  
+  text = ~paste(
+    "<b>", service_labelled, "</b>",
+    "<br><b>Patients Refused:</b>", patients_refused,
+    "<br><b>Patients Request:</b>", patients_request,
+    "<br><b>Available Beds:</b>", available_beds,
+    "<br><b>Bed Utilization:</b>", utilization, "%",
+    "<br><b>Utilization Performance:</b>", util_bin
+  ),
+  hoverinfo = "text"
+) |>
+  layout(
+    title = list(
+      text = "<b>Figure 2. 3D Scatterplot of Requests, Refusals, and Bed Capacity</b>",
+      x = 0.01,
+      xanchor = "left",
+      y = 0.95,
+      yanchor = "top",
+      font = list(size = 16, family = "Arial")
+    ),
+    scene = list(
+      xaxis = list(title = "Patients Refused"),
+      yaxis = list(title = "Patients Request"),
+      zaxis = list(title = "Available Beds")
+    ),
+    margin = list(t = 80),
+    legend = list(
+      title = list(text = "<b>Service</b>"),
+      tracegroupgap = 5
+    )
+  )
+```
+
+```{r}
+plot_data <- service %>%
+  mutate(
+    util_bin = factor(
+      util_bin,
+      levels = c("High utilization", "Acceptable", "Under-utilized")
+    )
+  ) %>%
+  count(service_labelled, util_bin) %>%
+  group_by(service_labelled) %>%
+  mutate(pct = n / sum(n))
+
+util_colors <- c(
+  "High utilization" = "#377EB8",
+  "Acceptable"       = "#4DAF4A",
+  "Under-utilized"   = "#E41A1C"
+)
+
+plot_ly(
+  data = plot_data,
+  x = ~service_labelled,
+  y = ~pct,
+  color = ~util_bin,
+  colors = util_colors,
+  type = "bar",
+  text = ~paste0(
+      "<b>", service_labelled, "</b>",
+      "<br><b>Utilization level:</b> ", util_bin,
+      "<br><b>Percent of weeks:</b> ", scales::percent(pct, accuracy = 0.1)
+  ),
+  hoverinfo = "text",
+  opacity = 0.7
+) %>%
+  layout(
+    barmode = "stack",
+    title = list(
+      text = "<b>Figure 3. Bed Utilization Level by Hospital Service</b>",
+      x = 0,
+      xanchor = "left",
+      font = list(size = 16)
+    ),
+    yaxis = list(
+      title = "Percent of Weeks",
+      tickformat = ".0%",
+      range = c(0, 1)
+    ),
+    xaxis = list(
+      title = "",
+      tickangle = -45
+    ),
+    legend = list(
+      title = list(text = "<b>Utilization Level</b>"),
+      traceorder = "reversed"
+    ),
+    margin = list(t = 80)
+  )
+```
+
+### Emergency
+
+Emergency shows utilization consistently near 100% with almost no week-to-week variation. Despite having extremely limited bed capacity—typically fewer than 35 beds—Emergency receives the highest patient demand across all services. This structural mismatch explains Emergency’s persistently high utilization and elevated refusal rates, and it likely reflects substantial pressure on throughput and staffing. The combination of high demand, limited capacity, and stable but maximal utilization suggests a system operating at (or beyond) its feasible limits.
+
+### ICU
+
+ICU exhibits the highest proportion of under-utilized weeks, a pattern commonly observed in real hospital settings. ICU admissions differ from other services because most patients arrive only after first being stabilized in the Emergency Department. This workflow means that ICU demand is partially gated by available beds and clinical necessity rather than by direct patient requests. The slight positive association between ICU available beds and patient requests is consistent with this dynamic: staff often confirm bed availability before initiating the admission process. Consequently, lower utilization in ICU appears to be driven not by excess capacity but by genuinely lower clinical demand—consistent with both the correlation matrix and expected clinical workflows.
+
+### Surgery
+
+Surgery exhibits a bimodal pattern: about half of the weeks fall into high utilization, while roughly 40% fall into under-utilization. From the EDA, Surgery also has relatively high staffing levels and comparatively low patient request volume. This mismatch suggests substantial unrealized bed capacity and indicates potential opportunities for resource reallocation. For example, temporary redistribution of staffed beds or personnel from Surgery to Emergency could help alleviate capacity pressure during high-demand periods.
+
+### General Medicine
+
+General Medicine shows a utilization profile closest to what would be expected in a well-balanced inpatient service: approximately 82% of weeks are in high utilization, with only 10% under-utilized. Its patterns suggest relatively stable demand, adequate resource alignment, and efficient operational flow. General Medicine thus serves as a benchmark for what balanced capacity usage might look like in this hospital.
+
+# Conclusion and Summary
+
+The analysis demonstrates that hospital bed utilization is a complex outcome influenced by multiple operational dimensions rather than a single dominant factor. Although clear temporal fluctuations were observed across capacity, demand, staffing, and refusals, none of these variables—individually—explained the year-long variation in utilization. Instead, the patterns reveal substantial service-specific operating environments: Emergency faces persistent high demand and limited capacity; ICU utilization reflects clinically regulated admission pathways; Surgery exhibits unused capacity despite stable staffing; and General Medicine remains relatively stable.
+
+These findings underscore that bed utilization cannot be interpreted in isolation, and that there may be additional undocumented variables contributing to weekly fluctuations. A hospital’s operational performance emerges from the interaction of supply, demand, staffing, patient flow constraints, and service-level workflows. The weak correlations and distinct service clusters observed in the analysis further suggest that utilization is shaped by multiple interacting dynamics, such as triage processes, internal transfers, differences between scheduled and unscheduled demand, and service-specific approaches to managing beds rather than any single operational factor.
+
+The synthetic nature of the dataset limits the ability to draw causal conclusions, but the results still highlight the importance of service-level analysis and the need for richer operational data to understand utilization more fully. Variables such as patient acuity, internal transfer patterns, or the mix of scheduled versus unscheduled admissions would likely strengthen any predictive modeling or explanation. It would also be beneficial to know the true maximum bed capacity for each service, as more accurate supply information would improve the interpretation and calculation of bed utilization.
+
+While causal conclusions cannot be drawn from this synthetic dataset, several actionable insights emerge from the observed patterns:
+
+1.  Address persistent capacity strain in Emergency
+
+Emergency consistently operates near full utilization, with high patient demand, limited bed availability, and elevated refusal rates. These patterns suggest structural capacity constraints that may benefit from overflow strategies, throughput improvements, or short-term flexible staffing.
+
+2.  Optimize underused capacity in Surgery
+
+Surgery shows frequent under-utilization despite stable staffing levels, indicating potential opportunities to redistribute capacity. Beds or staff could be temporarily reassigned to higher-pressure services, or elective scheduling strategies could be adjusted to improve load balancing across the hospital.
+
+3.  Improve coordination across service-level workflows
+
+The divergence in trends across services—particularly the dependency between Emergency and ICU and the differing demand patterns across departments—suggests that workflow alignment may improve overall performance. Enhancing cross-service triage protocols, internal transfers, and timing of admissions could help reduce bottlenecks and smooth utilization.

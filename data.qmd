@@ -1,9 +1,1204 @@
 ---
-title: "About the Data"
+title: "Data Processing"
+format: 
+  html:
+    code-fold: true
 ---
 
-About this site
+# Data Source
+
+This dataset is a **synthetic hospital operations dataset** designed to simulate the workflow of mid-size hospitals. It provides information on staffing, patient admissions, and bed allocation across different services. The dataset was published on Kaggle by Weiwei Zhu to support educational use and to facilitate analysis related to hospital management and resource planning. All data are aggregated at the hospital level and contain no patient-identifying information.
+
+### Dataset Overview
+
+-   **hospital staff** – Contains staff records. Each row represents one staff member and includes their role, assigned service, and a unique staff identifier.
+-   **hospital patients** – Contains patient admission records over a full year. Each row represents one patient and includes demographic characteristics, service assignment, length of stay, and satisfaction scores.
+-   **hospital service weekly** – Provides weekly aggregated operational metrics for each hospital service, including bed availability, patient demand, and simulated event impacts. Each row represents one service for a specific week.
+-   **hospital staff schedule** – Includes weekly staffing records indicating whether each staff member was present or absent during each week. The schedule reflects assigned rotations and random leave events (e.g., holidays, sick leave) to simulate realistic staffing variations.
+
+**Kaggle URL:** https://www.kaggle.com/datasets/jaderz/hospital-beds-management
+
+# Data Acquisition
+
+The dataset was downloaded directly from Kaggle and imported into RStudio for cleaning, exploration, and analysis.
+
+```{r, message=FALSE, results='hide'}
+library(dplyr)
+library(ggplot2)
+library(tidyverse)
+library(patchwork)
+library(knitr)
+library(kableExtra)
+library(tibble)
+library(scales)
+library(ggcorrplot)
+library(plotly)
+```
+
+```{r, results='hide'}
+staff <- read.csv("data/staff.csv")
+patients <- read.csv("data/patients.csv") 
+service <- read.csv("data/services_weekly.csv")
+schedule <- read.csv("data/staff_schedule.csv")
+
+dim(staff)
+summary(staff)
+dim(patients)
+summary(patients)
+dim(service)
+summary(service)
+dim(schedule)
+summary(schedule)
+```
+
+## Data Description
+
+**Supplement Table 1** provides an overview of the variables included in each dataset, while **Supplement Figure 1** illustrates the conceptual relationships among the four datasets used in this project. Together, the table and diagram summarize the structure of the data, highlight the key fields that connect datasets (such as staff_id, service, and week), and show how patient-level, staff-level, and service-level information are linked. These visual summaries establish the foundation for understanding the data model and guide the data cleaning, merging, and analysis steps that follow.
 
 ```{r}
-1 + 1
+library(tibble)
+library(knitr)
+library(kableExtra)
+
+suppt1 <- tribble(
+  ~Dataset,                   ~Records, ~Variables,
+  "Hospital Staff",            110,     "staff_id, staff_name, role, service",
+  "Hospital Patients",        1000,     "patient_id, name, age, arrival_date, departure_date, service, satisfaction",
+  "Hospital Service Weekly",   208,     "week, month, service, available_beds, patients_request, patients_admitted, patients_refused, patient_satisfaction, staff_morale, event",
+  "Hospital Staff Schedule",  6552,     "week, staff_id, staff_name, role, service, present"
+)
+
+suppt1 |>
+  kable("html",
+        caption = "<b> Supplement Table 1. Overview of Variables by Dataset</b>",
+        col.names = c("Dataset", "Records", "Variables"),
+        align = c("l", "c", "l")
+        ) |>
+  kable_styling(full_width = FALSE)
+```
+
+```{r}
+#| fig-cap: "Supplement Figure 1. Dataset Relationship Diagram"
+#| fig-align: center
+
+library(DiagrammeR)
+
+grViz("
+digraph datasets {
+
+  # Graph settings
+  graph [
+    rankdir  = LR,
+    bgcolor  = '#ffffff',
+    fontname = 'Arial',
+    nodesep  = 0.8,
+    ranksep  = 1.2
+  ]
+  
+  # Node defaults
+  node [
+    shape    = plaintext,
+    fontname = 'Arial'
+  ]
+  
+  # Edge defaults
+  edge [
+    fontname  = 'Arial',
+    fontsize  = 11,
+    color     = '#64748b',
+    fontcolor = '#475569',
+    penwidth  = 2
+  ]
+  
+  #------------------------------------------------------------------
+  # Tables
+  #------------------------------------------------------------------
+  
+  # Staff table
+  staff [
+    label = <
+      <TABLE BORDER='0' CELLBORDER='1' CELLSPACING='0' CELLPADDING='8'>
+        <TR>
+          <TD BGCOLOR='#3b82f6' ALIGN='LEFT'>
+            <FONT COLOR='white' POINT-SIZE='13'><B>hospital_staff</B></FONT>
+          </TD>
+        </TR>
+        <TR>
+          <TD BGCOLOR='#dbeafe' ALIGN='LEFT'>
+            <FONT COLOR='#1e40af' POINT-SIZE='11'>🔑 staff_id</FONT>
+          </TD>
+        </TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>staff_name</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>role</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>service</FONT></TD></TR>
+      </TABLE>
+    >
+  ]
+  
+  # Patients table
+  patients [
+    label = <
+      <TABLE BORDER='0' CELLBORDER='1' CELLSPACING='0' CELLPADDING='8'>
+        <TR>
+          <TD BGCOLOR='#8b5cf6' ALIGN='LEFT'>
+            <FONT COLOR='white' POINT-SIZE='13'><B>hospital_patients</B></FONT>
+          </TD>
+        </TR>
+        <TR>
+          <TD BGCOLOR='#ede9fe' ALIGN='LEFT'>
+            <FONT COLOR='#5b21b6' POINT-SIZE='11'>🔑 patient_id</FONT>
+          </TD>
+        </TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>name</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>age</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>arrival_date</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>departure_date</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>service</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>satisfaction</FONT></TD></TR>
+      </TABLE>
+    >
+  ]
+  
+  # Service weekly table
+  servicewk [
+    label = <
+      <TABLE BORDER='0' CELLBORDER='1' CELLSPACING='0' CELLPADDING='8'>
+        <TR>
+          <TD BGCOLOR='#10b981' ALIGN='LEFT'>
+            <FONT COLOR='white' POINT-SIZE='13'><B>hospital_service_weekly</B></FONT>
+          </TD>
+        </TR>
+        <TR>
+          <TD BGCOLOR='#d1fae5' ALIGN='LEFT'>
+            <FONT COLOR='#065f46' POINT-SIZE='11'>🔑 week</FONT>
+          </TD>
+        </TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>month</FONT></TD></TR>
+        <TR>
+          <TD BGCOLOR='#d1fae5' ALIGN='LEFT'>
+            <FONT COLOR='#065f46' POINT-SIZE='11'>🔑 service</FONT>
+          </TD>
+        </TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>available_beds</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>patients_request</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>patients_admitted</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>patients_refused</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>patient_satisfaction</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>staff_morale</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>event</FONT></TD></TR>
+      </TABLE>
+    >
+  ]
+  
+  # Schedule table
+  schedule [
+    label = <
+      <TABLE BORDER='0' CELLBORDER='1' CELLSPACING='0' CELLPADDING='8'>
+        <TR>
+          <TD BGCOLOR='#f59e0b' ALIGN='LEFT'>
+            <FONT COLOR='white' POINT-SIZE='13'><B>hospital_staff_schedule</B></FONT>
+          </TD>
+        </TR>
+        <TR>
+          <TD BGCOLOR='#fef3c7' ALIGN='LEFT'>
+            <FONT COLOR='#92400e' POINT-SIZE='11'>🔑🔗 week</FONT>
+          </TD>
+        </TR>
+        <TR>
+          <TD BGCOLOR='#fef3c7' ALIGN='LEFT'>
+            <FONT COLOR='#92400e' POINT-SIZE='11'>🔑🔗 staff_id</FONT>
+          </TD>
+        </TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>staff_name</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>role</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>service</FONT></TD></TR>
+        <TR><TD BGCOLOR='#f8fafc' ALIGN='LEFT'><FONT COLOR='#334155'>present</FONT></TD></TR>
+      </TABLE>
+    >
+  ]
+  
+  #------------------------------------------------------------------
+  # Relationships
+  #------------------------------------------------------------------
+  
+  staff -> schedule [
+    label     = '  1 : N\\n  staff_id  ',
+    color     = '#3b82f6',
+    fontcolor = '#1e40af',
+    penwidth  = 2.5,
+    arrowsize = 0.8
+  ]
+  
+  staff -> patients [
+    label     = '  manages\\n  via service  ',
+    color     = '#6366f1',
+    fontcolor = '#4338ca',
+    penwidth  = 2,
+    style     = dashed,
+    arrowsize = 0.8
+  ]
+  
+  servicewk -> patients [
+    label     = '  1 : N\\n  service & time  ',
+    color     = '#8b5cf6',
+    fontcolor = '#6b21a8',
+    penwidth  = 2.5,
+    arrowsize = 0.8
+  ]
+  
+  servicewk -> schedule [
+    label     = '  1 : N\\n  service & week  ',
+    color     = '#10b981',
+    fontcolor = '#047857',
+    penwidth  = 2.5,
+    arrowsize = 0.8
+  ]
+}
+")
+```
+
+# Data Wrangling
+
+To answer the research question, **bed utilization** is defined as the ratio of weekly admissions to the number of available beds. This metric standardizes occupancy across services of varying sizes and serves as the primary outcome variable.
+
+In addition, I computed the **total number of available beds** and **total patient requests** aggregated at the weekly level to identify potential temporal patterns in supply and demand. These summary metrics provide context for understanding how operational capacity and demand fluctuate throughout the year.
+
+```{r}
+service_label <- c(
+      "emergency"        = "Emergency",
+      "general_medicine" = "General Medicine",
+      "ICU"              = "ICU",
+      "surgery"          = "Surgery"
+    )
+
+service <- service |>
+  mutate(
+    service_labelled = service_label[service]
+  ) |>
+  group_by(week) |>
+  mutate(
+    total_beds    = sum(available_beds,    na.rm = TRUE),
+    total_request = sum(patients_request,  na.rm = TRUE),
+    total_admitted = sum(patients_admitted, na.rm = TRUE),
+    total_refused = sum(patients_refused, na.rm = TRUE),
+    utilization = round((patients_admitted/available_beds) *100, 2),
+    total_utilization = round((total_admitted/total_beds) * 100, 2)
+  ) |>
+  ungroup()
+
+# Weekly average
+total_avg_util <- service |>
+  distinct(week, total_utilization) |>
+  pull(total_utilization) |>
+  mean()
+
+total_avg_beds <- service |>
+  distinct(week, total_beds) |>
+  pull(total_beds) |>
+  mean()
+
+total_avg_request <- service |>
+  distinct(week, total_request) |>
+  pull(total_request) |>
+  mean()
+
+total_avg_refused <- service |>
+  distinct(week, total_refused) |>
+  pull(total_refused) |>
+  mean()
+```
+
+## Setting Utilization Benchmark
+
+To understand the hospital’s overall capacity performance, I first examined the distribution of weekly bed utilization. **Supplement Figure 2** displays both the overall utilization distribution and the variability across individual services, while **Supplement Table 2** summarizes the corresponding descriptive statistics, including the mean, median, and interquartile range of weekly total utilization.
+
+The overall utilization is high, with an average of **approximately 92.8%**, indicating that the hospital consistently operates near full capacity. However, utilization differs substantially across services.
+
+-   **Emergency** shows relatively low variability, suggesting stable demand and consistent throughput.
+
+-   **ICU** and **Surgery**, on the other hand, exhibit much larger variability, reflecting fluctuations in demand, case mix, or operational constraints that affect admissions.
+
+These differences highlight that bed utilization is not uniform across the hospital and that some services face more volatile operating conditions than others.
+
+To establish meaningful performance benchmarks tailored to this hospital, I used the **25th and 75th percentiles of the weekly total utilization distribution** to define three utilization categories:
+
+-   Underutilized (below 25th percentile)
+
+-   Acceptable (25th–75th percentile)
+
+-   High Utilization (above 75th percentile)
+
+These percentile-based thresholds avoid imposing arbitrary cutoffs and instead reflect the hospital’s actual operational patterns. The cutoffs were calculated using the distribution of **weekly total utilization**, then applied to categorize **service-level utilization** for each service-week into the three utilization tiers.
+
+```{r}
+util_cut <- service |>
+  distinct(week, total_utilization) |>
+  summarise(
+    q25 = quantile(total_utilization, 0.25, na.rm = TRUE),
+    q50 = quantile(total_utilization, 0.50, na.rm = TRUE),
+    q75 = quantile(total_utilization, 0.75, na.rm = TRUE)
+  )
+
+service <- service |>
+  mutate(
+    util_bin = case_when(
+      utilization < util_cut$q25 ~ "Under-utilized",
+      utilization < util_cut$q75 ~ "Acceptable",
+      TRUE                       ~ "High utilization"
+    ),
+    util_size = case_when(
+      utilization < util_cut$q25 ~ 5,
+      utilization < util_cut$q75 ~ 15,
+      TRUE             ~ 35
+    )
+  )
+```
+
+```{r}
+p1 <-
+  service |>
+  distinct(week, total_utilization) |>
+  ggplot(aes(x = "", y = total_utilization)) +
+  geom_boxplot(fill = "#bfdbfe", color = "#1d4ed8") +
+  labs(
+    title = "Overall",
+    x = NULL,
+    y = "Total Utilization (%)"
+  ) +
+  coord_cartesian(ylim = c(25, 100)) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank()
+  )
+
+p2 <-
+  service |>
+  distinct(week, service_labelled, utilization) |>
+  ggplot(aes(service_labelled, utilization, colour = service_labelled)) +
+  geom_boxplot() +
+  coord_cartesian(ylim = c(25, 100)) +
+  labs(
+    title = "By Service",
+    x = "Service",
+    y = "Utilization (%)",
+    colour = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    plot.margin = margin(5, 5, 25, 5)
+  )
+
+(p1 | p2) +
+  plot_annotation(
+    title = "Supplement Figure 2. Distribution of Weekly Bed Utilization Overall and by Service",
+    theme = theme(plot.title = element_text(face = "bold", size = 14))
+  )
+```
+
+```{r}
+util_summary <- service |>
+  distinct(week, total_utilization) |>
+  summarise(
+    n        = n(),
+    mean     = mean(total_utilization, na.rm = TRUE),
+    sd       = sd(total_utilization, na.rm = TRUE),
+    min      = min(total_utilization, na.rm = TRUE),
+    q25      = quantile(total_utilization, 0.25, na.rm = TRUE),
+    median   = median(total_utilization, na.rm = TRUE),
+    q75      = quantile(total_utilization, 0.75, na.rm = TRUE),
+    max      = max(total_utilization, na.rm = TRUE),
+    IQR      = IQR(total_utilization, na.rm = TRUE),
+    CV       = sd(total_utilization, na.rm = TRUE) / mean(total_utilization, na.rm = TRUE)
+  ) |>
+  mutate(
+    across(where(is.numeric), ~ round(.x, 2))
+  ) |>
+
+  rename(
+    `Weeks (n)`             = n,
+    `Mean (%)`              = mean,
+    `SD (%)`                = sd,
+    `Min (%)`               = min,
+    `25th (%)`   = q25,
+    `Median (%)`            = median,
+    `75th (%)`   = q75,
+    `Max (%)`               = max,
+    `IQR (p.p.)`            = IQR,
+    `CV (SD / Mean)`        = CV
+  )
+
+util_summary |>
+  kable(
+    format = "html",
+    caption = "<b>Supplement Table 2. Summary of Weekly Total Bed Utilization</b>",
+    align = "c"
+  ) |>
+  kable_styling(full_width = FALSE)
+```
+
+## Calculating Avaiable Staff
+
+To quantify staffing capacity, I computed the number of available staff using the Staff Schedule dataset. Since the original data files contain inconsistencies and cannot be reliably joined with other staff tables, staffing must be derived solely from the schedule records. For each service, I first counted the number of unique staff members, which represents the total staffing capacity for that service. Then, for each week, I calculated the number of staff who were marked as present. This allows the creation of a weekly staffing availability metric, expressed both as the count of present staff and as the percentage of total staff available.
+
+A small number of weeks contain zero recorded staff presence for certain services. Because these cases still show high bed utilization—which is operationally impossible with zero staff—they likely reflect missing or incomplete scheduling data rather than true staffing shortages. To prevent these erroneous values from distorting downstream analyses, I recoded zero staff presence to `NA`, treating them as missing rather than valid observations.
+
+The resulting weekly staffing measures are then merged back into the main service-level dataset, enabling staffing to be used as a predictor when analyzing factors associated with weekly bed utilization.
+
+```{r}
+present_staff <- schedule |>
+  group_by(service) |>
+  mutate(total_staff = n_distinct(staff_name)) |>
+  ungroup() |>
+  group_by(service, week) |>
+  summarise(
+    n_present = sum(present, na.rm = TRUE),
+    total_staff = first(total_staff),
+    .groups = "drop"
+  ) |>
+  mutate(
+    n_present = na_if(n_present, 0),
+    pct_present = round((n_present / total_staff) * 100, 2)
+  )
+
+service <- service |>
+  left_join(present_staff, by = (c("week", "service")))
+```
+
+# Exploratory Analysis
+
+## Distribution of Outcome Variable: Bed Utilization
+
+**Figure 1** illustrates the weekly and monthly trends in overall hospital bed utilization. Weekly utilization fluctuates throughout the year without a clear seasonal pattern, although there is a noticeable dip during certain weeks. When aggregated to the monthly level, a clearer trend emerges: utilization declines from May through September before rising again toward the end of the year.
+
+**Figure 2** provides the same trend analysis at the service level. The decline observed in the total hospital utilization is largely driven by ICU and Surgery, which exhibit substantial drops in utilization between late spring and early fall. In contrast, Emergency and General Medicine remain relatively stable across months.
+
+Together, these figures suggest that relying solely on overall utilization may mask important service-specific dynamics. The substantial variability in ICU and Surgery indicates that service-level analysis is necessary for understanding operational bottlenecks and identifying factors influencing utilization more precisely.
+
+```{r}
+p1 <-
+service |>
+  distinct(week, total_utilization) |>
+  ggplot(aes(week, total_utilization)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8") +
+  geom_hline(yintercept = total_avg_util, 
+           linetype = "dashed", 
+           color = "red", 
+           linewidth = 1) +
+  annotate(
+    "text",
+    x = Inf, y = total_avg_util,
+    label = paste0("Avg = ", round(total_avg_util, 1), "%"),
+    hjust = 1.2, vjust = -0.5,
+    color = "red", fontface = "bold", size = 3
+  ) +  
+  labs(
+    title = "Weekly Total Bed Utilization",
+    x = "Week",
+    y = "Total Utilization (%)"
+  ) +
+  theme_classic() +
+  theme(
+    legend.title = element_text(size = 10),
+    plot.title = element_text(size = 12, face = "bold")
+  )
+
+p2 <- 
+service |>
+  distinct(week, month, total_utilization) |>
+  group_by(month) |>
+  summarise(month_util = mean(total_utilization), .groups = "drop") |>
+  
+  ggplot(aes(month, month_util)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8", size = 2) +
+  
+  geom_hline(
+    yintercept = total_avg_util,
+    linetype = "dashed",
+    color = "red",
+    linewidth = 1
+  ) +
+  annotate(
+    "text",
+    x = Inf, y = total_avg_util,
+    label = paste0("Avg = ", round(total_avg_util, 1), "%"),
+    hjust = 1.2, vjust = -0.5,
+    color = "red", fontface = "bold", size = 3
+  ) +  
+  labs(
+    title = "Monthly Average Total Bed Utilization",
+    x = "Month",
+    y = "Total Utilization (%)"
+  ) +
+  
+  scale_x_continuous(breaks = 1:12) +
+  
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold")
+  )
+
+(p1 / p2 ) +
+  plot_annotation(
+    title = "Figure 1. Trends in Hospital Bed Utilization Across the Year",
+    subtitle = paste("Average Utilization =", round(total_avg_util, 1), "%"),
+    theme = theme(plot.title = element_text(face = "bold", size = 14))
+  )
+```
+
+```{r}
+p1 <- service |>
+  ggplot(aes(x = week, y = utilization, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.2) +
+  labs(
+    title = "Weekly Service-Level",
+    x = "Week",
+    y = "Utilization (%)"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    legend.position = "none"
+  )
+
+p2 <- service |>
+  group_by(service_labelled, month) |>
+  summarise(month_util = mean(utilization, na.rm = TRUE), .groups = "drop") |>
+  ggplot(aes(x = month, y = month_util, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  scale_x_continuous(breaks = 1:12) +
+  labs(
+    title = "Monthly Average Service-Level",
+    x = "Month",
+    y = "Utilization (%)",
+    color = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    legend.position = "bottom"
+  )
+
+(p1 / p2) +
+  plot_annotation(
+    title = "Figure 2. Weekly and Monthly Trends in Service-Level Bed Utilization",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 14)
+    )
+  )
+```
+
+## Distribution of Supply: Available Beds
+
+**Figure 3** illustrates the weekly and monthly trends in the hospital’s available bed capacity. Weekly capacity fluctuates considerably throughout the year, with a large decline from **March through August** before gradually increasing again toward the end of the year. When aggregated monthly, this mid-year reduction becomes more apparent, suggesting the influence of operational or seasonal factors such as staffing availability, scheduled unit closures, or seasonal patterns in patient flow.
+
+**Figure 4** extends this analysis to the service level. The overall decline in available beds is most strongly driven by General Medicine and Surgery, both of which show substantial mid-year reductions and high week-to-week variability. In contrast, the ICU maintains a relatively stable and narrow range of bed availability throughout the year, reflecting tighter operational control and more rigid capacity limits.
+
+Taken together, these figures highlight that fluctuations in total available beds are not evenly distributed across services. The high variability in General Medicine and Surgery suggests that these departments may face more dynamic operational pressures, whereas ICU maintains consistent capacity. This reinforces the importance of considering service-specific capacity patterns when interpreting downstream outcomes such as admissions, refusals, and utilization.
+
+```{r}
+p1 <-
+service |>
+  distinct(week, total_beds) |>
+  ggplot(aes(week, total_beds)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8") +
+  geom_hline(yintercept = total_avg_beds, 
+           linetype = "dashed", 
+           color = "red", 
+           linewidth = 1) +
+  annotate(
+    "text",
+    x = Inf, y = total_avg_beds,
+    label = paste0("Avg = ", round(total_avg_beds, 1)),
+    hjust = 1.2, vjust = -0.5,
+    color = "red", fontface = "bold", size = 3
+  ) +  
+  labs(
+    title = "Weekly Level",
+    x = "Week",
+    y = "Available Beds"
+  ) +
+  theme_classic() +
+  theme(
+    legend.title = element_text(size = 10),
+    plot.title = element_text(size = 12, face = "bold")
+  )
+
+p2 <- 
+service |>
+  distinct(week, month, total_beds) |>
+  group_by(month) |>
+  summarise(month_beds = mean(total_beds), .groups = "drop") |>
+  
+  ggplot(aes(month, month_beds)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8", size = 2) +
+  
+  geom_hline(
+    yintercept = total_avg_beds,
+    linetype = "dashed",
+    color = "red",
+    linewidth = 1
+  ) +
+  annotate(
+    "text",
+    x = Inf, y = total_avg_beds,
+    label = paste0("Avg = ", round(total_avg_beds, 1)),
+    hjust = 1.2, vjust = -0.5,
+    color = "red", fontface = "bold", size = 3
+  ) +  
+  labs(
+    title = "Monthly Average Level",
+    x = "Month",
+    y = "Available Beds"
+  ) +
+  
+  scale_x_continuous(breaks = 1:12) +
+  
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold")
+  )
+
+(p1 / p2 ) +
+  plot_annotation(
+    title = "Figure 3. Trends in Avaiable Bed Across the Year",
+    subtitle = paste("Average Beds =", round(total_avg_beds, 1)),
+    theme = theme(plot.title = element_text(face = "bold", size = 14))
+  )
+```
+
+```{r}
+p1 <- service |>
+  ggplot(aes(x = week, y = available_beds, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.2) +
+  labs(
+    title = "Weekly Service-Level",
+    x = "Week",
+    y = "Available Beds"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    legend.position = "none"
+  )
+
+p2 <- service |>
+  group_by(service_labelled, month) |>
+  summarise(month_beds = mean(available_beds, na.rm = TRUE), .groups = "drop") |>
+  ggplot(aes(x = month, y = month_beds, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  scale_x_continuous(breaks = 1:12) +
+  labs(
+    title = "Monthly Average Service-Level",
+    x = "Month",
+    y = "Available Beds",
+    color = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    legend.position = "bottom"
+  )
+
+p3 <- service |>
+  ggplot(aes(x = service_labelled, y = available_beds, color = service_labelled)) +
+  geom_boxplot() +
+  labs(
+    title = "Distribution of Weekly Available Beds",
+    x = NULL,
+    y = "Weekly Available Beds",
+    color = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(size = 12, face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1)
+  )
+
+((p1 / p2) | p3) +
+  plot_layout(guides = "collect") +
+  plot_annotation(
+    title = "Figure 4. Weekly and Monthly Trends in Service-Level Avaiable Beds",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 14),
+      legend.position = "bottom"
+    )
+  )
+```
+
+## Distribution of Demand: Patient Requests
+
+**Figure 5** presents the weekly and monthly trends in patient requests, representing the demand for hospital services. Similar to available beds, total requests are not evenly distributed throughout the year: demand is highest in the first quarter, followed by a noticeable decline from April through August, with levels rising again toward the end of the year. When viewed monthly, this pattern becomes more pronounced, suggesting seasonal shifts in care-seeking behavior or elective-care scheduling.
+
+**Figure 6** breaks these trends down by service. The pronounced fluctuations in total requests are largely driven by **Emergency and General Medicine**, which experience both higher volume and greater early-year peaks. In contrast, **ICU and Surgery** show relatively low and stable request levels throughout the year. The boxplots further highlight the large spread in Emergency requests, while ICU requests remain tightly clustered.
+
+Together, these figures indicate that changes in total demand arise unevenly across services. Emergency and General Medicine contribute most to the early-year surge and mid-year decline, while ICU and Surgery operate under steadier demand conditions. Understanding these service-specific demand patterns is essential for interpreting downstream metrics such as refusals, throughput, and ultimately bed utilization.
+
+```{r}
+p1 <-
+service |>
+  distinct(week, total_request) |>
+  ggplot(aes(week, total_request)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8") +
+  geom_hline(yintercept = total_avg_request, 
+           linetype = "dashed", 
+           color = "red", 
+           linewidth = 1) +
+  annotate(
+    "text",
+    x = Inf, y = total_avg_request,
+    label = paste0("Avg = ", round(total_avg_request, 1)),
+    hjust = 1.2, vjust = -0.5,
+    color = "red", fontface = "bold", size = 3
+  ) +  
+  labs(
+    title = "Weekly Level",
+    x = "Week",
+    y = "Patient Requests"
+  ) +
+  theme_classic() +
+  theme(
+    legend.title = element_text(size = 10),
+    plot.title = element_text(size = 12, face = "bold")
+  )
+
+p2 <- 
+service |>
+  distinct(week, month, total_request) |>
+  group_by(month) |>
+  summarise(month_metric = mean(total_request), .groups = "drop") |>
+  
+  ggplot(aes(month, month_metric)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8", size = 2) +
+  
+  geom_hline(
+    yintercept = total_avg_request,
+    linetype = "dashed",
+    color = "red",
+    linewidth = 1
+  ) +
+  annotate(
+    "text",
+    x = Inf, y = total_avg_request,
+    label = paste0("Avg = ", round(total_avg_request, 1)),
+    hjust = 1.2, vjust = -0.5,
+    color = "red", fontface = "bold", size = 3
+  ) +  
+  labs(
+    title = "Monthly Average Level",
+    x = "Month",
+    y = "Patient Requests"
+  ) +
+  
+  scale_x_continuous(breaks = 1:12) +
+  
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold")
+  )
+
+(p1 / p2 ) +
+  plot_annotation(
+    title = "Figure 5. Trends in Patient Requests Across the Year",
+    subtitle = paste("Average Request =", round(total_avg_request, 1)),
+    theme = theme(plot.title = element_text(face = "bold", size = 14))
+  )
+```
+
+```{r}
+p1 <- service |>
+  ggplot(aes(x = week, y = patients_request, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.2) +
+  labs(
+    title = "Weekly Service-Level",
+    x = "Week",
+    y = "Patient Requests"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    legend.position = "none"
+  )
+
+p2 <- service |>
+  group_by(service_labelled, month) |>
+  summarise(month_metric = mean(patients_request, na.rm = TRUE), .groups = "drop") |>
+  ggplot(aes(x = month, y = month_metric, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  scale_x_continuous(breaks = 1:12) +
+  labs(
+    title = "Monthly Average Service-Level",
+    x = "Month",
+    y = "Patient Requests",
+    color = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    legend.position = "bottom"
+  )
+
+p3 <- service |>
+  ggplot(aes(x = service_labelled, y = patients_request, color = service_labelled)) +
+  geom_boxplot() +
+  labs(
+    title = "Distribution of Weekly Patient Requests",
+    x = NULL,
+    y = "Patient Requests",
+    color = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(size = 12, face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1)
+  )
+
+((p1 / p2) | p3) +
+  plot_layout(guides = "collect") +
+  plot_annotation(
+    title = "Figure 6. Weekly and Monthly Trends in Service-Level Patient Requests",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 14),
+      legend.position = "bottom"
+    )
+  )
+```
+
+## Distribution of Staffing: Present Staff
+
+**Figure 7** presents the weekly and monthly trends in staffing availability, measured as the percentage of scheduled staff who were present. While overall staffing remains relatively stable across the year, there are clear seasonal patterns: staffing presence is lowest from February through April, followed by a sustained increase from May through July. When aggregated at the monthly level, these mid-year improvements become more evident, suggesting potential influences such as scheduling cycles, leave patterns, or seasonal workforce availability.
+
+**Figure 8** breaks these trends down by service. At the weekly level, staffing availability does not exhibit a clear seasonal pattern, but Emergency stands out with noticeably lower staffing presence during August and September. The boxplots further reinforce this observation: Emergency shows more extreme low outliers, indicating occasional weeks of unusually reduced staffing. In contrast, the other three departments—General Medicine, ICU, and Surgery—display wider overall distributions, suggesting greater week-to-week variability even though their median staffing levels remain relatively high.
+
+```{r}
+service_staffing_week <- service |>
+  filter(!is.na(n_present)) |>
+  group_by(week) |>
+  summarise(
+    total_present = sum(n_present),
+    all_staff     = sum(total_staff),
+    .groups = "drop"
+  ) |>
+  mutate(
+    week_staffing = round((total_present / all_staff) * 100, 2)
+  )
+
+avg_staffing <- mean(service_staffing_week$week_staffing, na.rm = TRUE)
+
+service_staffing_month <- service |>
+  filter(!is.na(n_present)) |>
+  group_by(week, month) |>
+  summarise(
+    total_present = sum(n_present),
+    all_staff     = sum(total_staff),
+    .groups       = "drop"
+  ) |>
+  mutate(
+    week_staffing = (total_present / all_staff) * 100
+  ) |>
+  group_by(month) |>
+  summarise(
+    month_staffing = round(mean(week_staffing, na.rm = TRUE), 2),
+    .groups        = "drop"
+  )
+
+p1 <- service_staffing_week |>
+  ggplot(aes(week, week_staffing)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8") +
+  geom_hline(
+    yintercept = avg_staffing,
+    linetype   = "dashed",
+    color      = "red",
+    linewidth  = 1
+  ) +
+  annotate(
+    "text",
+    x = Inf, y = avg_staffing,
+    label  = paste0("Avg = ", round(avg_staffing, 1), "%"),
+    hjust  = 1.2,
+    vjust  = -0.5,
+    color  = "red",
+    fontface = "bold",
+    size   = 3
+  ) +
+  labs(
+    title = "Weekly Staffing Presence",
+    x     = "Week",
+    y     = "Staff Present (%)"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title   = element_text(size = 12, face = "bold"),
+    legend.title = element_text(size = 10)
+  )
+
+p2 <- service_staffing_month |>
+  ggplot(aes(month, month_staffing)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8", size = 2) +
+  geom_hline(
+    yintercept = avg_staffing,
+    linetype   = "dashed",
+    color      = "red",
+    linewidth  = 1
+  ) +
+  annotate(
+    "text",
+    x = Inf, y = avg_staffing,
+    label  = paste0("Avg = ", round(avg_staffing, 1), "%"),
+    hjust  = 1.2,
+    vjust  = -0.5,
+    color  = "red",
+    fontface = "bold",
+    size   = 3
+  ) +
+  labs(
+    title = "Monthly Average Staffing Presence",
+    x     = "Month",
+    y     = "Staff Present (%)"
+  ) +
+  scale_x_continuous(breaks = 1:12) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold")
+  )
+
+
+(p1 / p2) +
+  plot_annotation(
+    title    = "Figure 7. Trends in Staffing Availability Across the Year",
+    subtitle = paste("Average Weekly Staffing Present =", round(avg_staffing, 1), "%"),
+    theme    = theme(plot.title = element_text(face = "bold", size = 14))
+  )
+```
+
+```{r}
+p1 <- service |>
+  filter(!is.na(pct_present)) |>
+  ggplot(aes(x = week, y = pct_present, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.2) +
+  labs(
+    title = "Weekly Service-Level",
+    x = "Week",
+    y = "Staff Present (%)"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title      = element_text(size = 12, face = "bold"),
+    legend.position = "none"
+  )
+
+p2 <- service |>
+  filter(!is.na(pct_present)) |>
+  group_by(service_labelled, month) |>
+  summarise(
+    month_staffing = mean(pct_present, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  ggplot(aes(x = month, y = month_staffing, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  scale_x_continuous(breaks = 1:12) +
+  labs(
+    title = "Monthly Average Service-Level",
+    x = "Month",
+    y = "Staff Present (%)",
+    color = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title      = element_text(size = 12, face = "bold"),
+    legend.position = "bottom"
+  )
+
+
+p3 <- service |>
+  filter(!is.na(pct_present)) |>
+  ggplot(aes(x = service_labelled, y = pct_present, color = service_labelled)) +
+  geom_boxplot() +
+  labs(
+    title = "Distribution of Weekly Staffing (%)",
+    x = NULL,
+    y = "Staff Present (%)",
+    color = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    legend.position = "none",
+    plot.title      = element_text(size = 12, face = "bold"),
+    axis.text.x     = element_text(angle = 45, hjust = 1, vjust = 1)
+  )
+
+
+((p1 / p2) | p3) +
+  plot_layout(guides = "collect") +
+  plot_annotation(
+    title = "Figure 8. Weekly and Monthly Trends of Staffing Availability",
+    theme = theme(
+      plot.title      = element_text(face = "bold", size = 14),
+      legend.position = "bottom"
+    )
+  )
+```
+
+## Distribution of Unmet Needs: Patients Refused
+
+**Figure 9** presents the weekly and monthly trends in patients refused, representing unmet demand when the hospital is unable to accommodate incoming requests. The pattern shows a sharp decline in refusals from January through May, after which refusals remain relatively low through November before slightly increasing again in December. Lower refusal counts during mid-year suggest that capacity was generally sufficient to meet demand, whereas higher refusal levels early in the year indicate periods of mismatch between available resources and patient needs.
+
+**Figure 10** provides the same analysis at the service level. The early-year surge in total refusals is almost entirely driven by the Emergency Department, which consistently experiences the highest number of refusals across services. This aligns with Emergency’s role as the primary entry point for acute, unpredictable demand. General Medicine contributes a moderate amount, while ICU and Surgery refusals remain very low, reflecting their more controlled admission pathways and capacity management practices. The boxplots further emphasize these differences—Emergency exhibits a wide distribution with multiple high outliers, whereas ICU shows near-zero refusals for most weeks.
+
+Together, these figures highlight that unmet need is not evenly distributed across hospital services. The Emergency Department is the primary source of refusal-related pressure, while ICU and Surgery rarely refuse patients, likely due to strict admission criteria and downstream triage from Emergency rather than direct walk-in demand. Understanding this uneven distribution is important when interpreting how refusal patterns relate to utilization, bottlenecks, and staffing later in the analysis.
+
+```{r}
+p1 <-
+service |>
+  distinct(week, total_refused) |>
+  ggplot(aes(week, total_refused)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8") +
+  geom_hline(yintercept = total_avg_refused, 
+           linetype = "dashed", 
+           color = "red", 
+           linewidth = 1) +
+  annotate(
+    "text",
+    x = Inf, y = total_avg_refused,
+    label = paste0("Avg = ", round(total_avg_refused, 1)),
+    hjust = 1.2, vjust = -0.5,
+    color = "red", fontface = "bold", size = 3
+  ) +  
+  labs(
+    title = "Weekly Level",
+    x = "Week",
+    y = "Patient Refused"
+  ) +
+  theme_classic() +
+  theme(
+    legend.title = element_text(size = 10),
+    plot.title = element_text(size = 12, face = "bold")
+  )
+
+p2 <- 
+service |>
+  distinct(week, month, total_refused) |>
+  group_by(month) |>
+  summarise(month_metric = mean(total_refused), .groups = "drop") |>
+  
+  ggplot(aes(month, month_metric)) +
+  geom_line(color = "#3b82f6", linewidth = 1) +
+  geom_point(color = "#1d4ed8", size = 2) +
+  
+  geom_hline(
+    yintercept = total_avg_refused,
+    linetype = "dashed",
+    color = "red",
+    linewidth = 1
+  ) +
+  annotate(
+    "text",
+    x = Inf, y = total_avg_refused,
+    label = paste0("Avg = ", round(total_avg_refused, 1)),
+    hjust = 1.2, vjust = -0.5,
+    color = "red", fontface = "bold", size = 3
+  ) +  
+  labs(
+    title = "Monthly Average Level",
+    x = "Month",
+    y = "Patient Refused"
+  ) +
+  
+  scale_x_continuous(breaks = 1:12) +
+  
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold")
+  )
+
+(p1 / p2 ) +
+  plot_annotation(
+    title = "Figure 9. Trends in Patient Refused Across the Year",
+    subtitle = paste("Average Refused =", round(total_avg_refused, 1)),
+    theme = theme(plot.title = element_text(face = "bold", size = 14))
+  )
+```
+
+```{r}
+p1 <- service |>
+  ggplot(aes(x = week, y = patients_refused, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.2) +
+  labs(
+    title = "Weekly Service-Level",
+    x = "Week",
+    y = "Patient Refused"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    legend.position = "none"
+  )
+
+p2 <- service |>
+  group_by(service_labelled, month) |>
+  summarise(month_metric = mean(patients_refused, na.rm = TRUE), .groups = "drop") |>
+  ggplot(aes(x = month, y = month_metric, color = service_labelled)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 1.5) +
+  scale_x_continuous(breaks = 1:12) +
+  labs(
+    title = "Monthly Average Service-Level",
+    x = "Month",
+    y = "Patient Refused",
+    color = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 12, face = "bold"),
+    legend.position = "bottom"
+  )
+
+p3 <- service |>
+  ggplot(aes(x = service_labelled, y = patients_refused, color = service_labelled)) +
+  geom_boxplot() +
+  labs(
+    title = "Distribution of Weekly Patient Refused",
+    x = NULL,
+    y = "Patient Refused",
+    color = "Service"
+  ) +
+  theme_classic() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(size = 12, face = "bold"),
+    axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1)
+  )
+
+((p1 / p2) | p3) +
+  plot_layout(guides = "collect") +
+  plot_annotation(
+    title = "Figure 10. Weekly and Monthly Trends in Service-Level Patient Refused",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 14),
+      legend.position = "bottom"
+    )
+  )
 ```
